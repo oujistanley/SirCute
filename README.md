@@ -12,6 +12,7 @@ A single-page web app that turns a truth table (2 to 5 variables) into SOP and P
 - Download each circuit as a PNG or SVG (black on white, ready for reports)
 - Custom variable names, like X Y Z or W X Y Z
 - Type an expression like `AB + A'C` or `(A+B)(C+D)'` and the truth table is filled in for you (supports + * space ' ^ and brackets)
+- NAND-only (SOP) and NOR-only (POS) versions of each circuit, with inverters drawn as tied-input gates
 
 ## Run it
 

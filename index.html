@@ -48,6 +48,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-off
 .ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .ch h2{margin:0}
 .bt{display:flex;gap:8px;flex-wrap:wrap}
+.tg[aria-pressed="true"]{background:var(--on);border-color:var(--on);color:var(--onink)}
 .vn{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:14px "IBM Plex Mono",monospace;margin-bottom:14px}
 .cw{overflow-x:auto}
 .cw svg{display:block;min-width:520px;width:100%;height:auto}
@@ -85,11 +86,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-off
 <div class="blk"><div class="lab">Canonical POS</div><div class="sm" id="cpos"></div></div>
 </section>
 </div>
-<section class="card circ"><div class="ch"><h2>Circuit for the simplified SOP</h2><div class="bt"><button class="clr dl" data-t="#csvg1" data-n="sop-circuit">Download PNG</button><button class="clr dl" data-f="svg" data-t="#csvg1" data-n="sop-circuit">Download SVG</button></div></div><div class="cw" id="csvg1"></div></section>
-<section class="card circ"><div class="ch"><h2>Circuit for the simplified POS</h2><div class="bt"><button class="clr dl" data-t="#csvg2" data-n="pos-circuit">Download PNG</button><button class="clr dl" data-f="svg" data-t="#csvg2" data-n="pos-circuit">Download SVG</button></div></div><div class="cw" id="csvg2"></div></section>
+<section class="card circ"><div class="ch"><h2>Circuit for the simplified SOP</h2><div class="bt"><button class="clr tg" data-k="s" aria-pressed="false">NAND-only</button><button class="clr dl" data-t="#csvg1" data-n="sop-circuit">Download PNG</button><button class="clr dl" data-f="svg" data-t="#csvg1" data-n="sop-circuit">Download SVG</button></div></div><div class="cw" id="csvg1"></div></section>
+<section class="card circ"><div class="ch"><h2>Circuit for the simplified POS</h2><div class="bt"><button class="clr tg" data-k="p" aria-pressed="false">NOR-only</button><button class="clr dl" data-t="#csvg2" data-n="pos-circuit">Download PNG</button><button class="clr dl" data-f="svg" data-t="#csvg2" data-n="pos-circuit">Download SVG</button></div></div><div class="cw" id="csvg2"></div></section>
 </div>
 <script>
 let NAMES=["A","B","C","D","E"];
+let uniS=false,uniP=false;
 let n=3, vals=new Array(32).fill(0);
 const $=s=>document.querySelector(s);
 const bits=(i,len)=>i.toString(2).padStart(len,"0");
@@ -147,14 +149,20 @@ const posText=imps=>{
 };
 
 function termOf(p,cv){const t=[];for(let k=0;k<n;k++)if(p[k]!=="-")t.push({k,c:p[k]===cv});return t}
-function drawCircuit(terms,kind,sel){
+function drawCircuit(terms,kind,sel,univ){
   const el=$(sel);
   if(!terms.length||terms.some(t=>!t.length)){el.innerHTML='<p class="hint">F is a constant (0 or 1) here, so there is no circuit to draw.</p>';return}
+  if(univ&&terms.length>1) terms=terms.map(t=>t.length===1?[{k:t[0].k,c:!t[0].c}]:t);
   const has=(k,c)=>terms.some(t=>t.some(l=>l.k===k&&l.c===c));
   const used=[...new Set(terms.flat().map(l=>l.k))].sort((a,b)=>a-b);
   const rx={};let cx=40;
   used.forEach(k=>{const c=has(k,true),d=has(k,false);rx[k]={a:cx,c:c?cx+44:null,d};cx+=c?80:36});
-  const and1=kind==="sop",gw=and1?44:52,gw2=and1?52:44,t1=and1?"and":"or",t2=and1?"or":"and",m=terms.length;
+  const and1=kind==="sop",gw=and1?44:52,gw2=univ?gw:(and1?52:44),t1=and1?"and":"or",t2=univ?t1:(and1?"or":"and"),m=terms.length,bo=univ?8:0;
+  const bub=(x,cy)=>univ?`<circle class="g" cx="${x+4}" cy="${cy}" r="4"/>`:"";
+  const inv=(x0,cy)=>{
+    const s=and1?`<path class="g" d="M${x0+6} ${cy-9}H${x0+16}A10 9 0 0 1 ${x0+16} ${cy+9}H${x0+6}Z"/>`:`<path class="g" d="M${x0+6} ${cy-9}Q${x0+17} ${cy-9} ${x0+26} ${cy}Q${x0+17} ${cy+9} ${x0+6} ${cy+9}Q${x0+11} ${cy} ${x0+6} ${cy-9}Z"/>`;
+    return {g:s+`<circle class="g" cx="${x0+29}" cy="${cy}" r="3"/>`,w:`<path class="w" d="M${x0} ${cy}H${x0+3}M${x0+3} ${cy-4}V${cy+4}M${x0+3} ${cy-4}H${x0+6}M${x0+3} ${cy+4}H${x0+6}"/>`,end:x0+32};
+  };
   const gate=(ty,x,y,h,w)=>ty==="and"?`<path class="g" d="M${x} ${y}H${x+w/2}A${w/2} ${h/2} 0 0 1 ${x+w/2} ${y+h}H${x}Z"/>`:`<path class="g" d="M${x} ${y}Q${x+w*.55} ${y} ${x+w} ${y+h/2}Q${x+w*.55} ${y+h} ${x} ${y+h}Q${x+w*.28} ${y+h/2} ${x} ${y}Z"/>`;
   const inX=(ty,x,y,h,yi,w)=>{const u=(yi-y)/h;return ty==="or"?x+.56*w*u*(1-u):x};
   const rail=l=>l.c?rx[l.k].c:rx[l.k].a;
@@ -164,14 +172,14 @@ function drawCircuit(terms,kind,sel){
   const bottom=y-18,gx=cx+16;
   let W="",G="",D="",T="";
   rows.forEach(r=>{
-    r.cy=r.y+r.h/2;r.ox=gx+gw;
+    r.cy=r.y+r.h/2;r.ox=gx+gw+bo;
     if(r.t.length===1){const x0=rail(r.t[0]);W+=`<path class="w" d="M${x0} ${r.cy}H${r.ox}"/>`;D+=dot(x0,r.cy)}
-    else{G+=gate(t1,gx,r.y,r.h,gw);r.t.forEach((l,i)=>{const yi=r.y+r.h*(i+1)/(r.t.length+1),x0=rail(l);W+=`<path class="w" d="M${x0} ${yi}H${inX(t1,gx,r.y,r.h,yi,gw)}"/>`;D+=dot(x0,yi)})}
+    else{G+=gate(t1,gx,r.y,r.h,gw)+bub(gx+gw,r.y+r.h/2);r.t.forEach((l,i)=>{const yi=r.y+r.h*(i+1)/(r.t.length+1),x0=rail(l);W+=`<path class="w" d="M${x0} ${yi}H${inX(t1,gx,r.y,r.h,yi,gw)}"/>`;D+=dot(x0,yi)})}
   });
   let ox,oy;
   if(m>1){
     const sp=11,x2=gx+gw+30+m*sp,h2=Math.max(40,20*m+8),y2=(64+bottom)/2-h2/2;
-    G+=gate(t2,x2,y2,h2,gw2);
+    G+=gate(t2,x2,y2,h2,gw2)+bub(x2+gw2,y2+h2/2);
     const ys=rows.map((r,j)=>y2+h2*(j+1)/(m+1));
     const down=rows.map((r,j)=>ys[j]>r.cy+1),up=rows.map((r,j)=>ys[j]<r.cy-1);
     const nd=down.filter(Boolean).length;
@@ -182,8 +190,11 @@ function drawCircuit(terms,kind,sel){
       const xm=gx+gw+16+slot*sp;
       W+=`<path class="w" d="M${r.ox} ${r.cy}H${xm}V${ys[j]}H${inX(t2,x2,y2,h2,ys[j],gw2)}"/>`;
     });
-    ox=x2+gw2;oy=y2+h2/2;
-  }else{ox=rows[0].ox;oy=rows[0].cy}
+    ox=x2+gw2+bo;oy=y2+h2/2;
+  }else{
+    ox=rows[0].ox;oy=rows[0].cy;
+    if(univ&&rows[0].t.length>1){const iv=inv(ox,oy);W+=iv.w;G+=iv.g;ox=iv.end}
+  }
   W+=`<path class="w" d="M${ox} ${oy}H${ox+44}"/>`;
   T+=`<text class="tx" x="${ox+60}" y="${oy+5}">F</text>`;
   const yb=bottom+10;
@@ -193,8 +204,11 @@ function drawCircuit(terms,kind,sel){
     W+=`<path class="w rl" d="M${r.a} 22V${r.d?yb:40}"/>`;
     if(r.c){
       D+=dot(r.a,40);
+      if(univ){const iv=inv(r.a,40);G+=iv.g;W+=iv.w+`<path class="w" d="M${iv.end} 40H${r.c}"/><path class="w rl" d="M${r.c} 40V${yb}"/>`}
+      else{
       G+=`<path class="g" d="M${r.a+8} 33V47L${r.a+22} 40Z"/><circle class="g" cx="${r.a+25}" cy="40" r="3"/>`;
       W+=`<path class="w" d="M${r.a} 40H${r.a+8}M${r.a+28} 40H${r.c}"/><path class="w rl" d="M${r.c} 40V${yb}"/>`;
+      }
       T+=`<text class="tx" x="${r.c}" y="32">${NAMES[k]}’</text>`;
     }
   });
@@ -229,8 +243,8 @@ function compute(){
   const si=qm(ones,dcs), pi=qm(zeros,dcs);
   $("#ssop").textContent="F = "+sopText(si);
   $("#spos").textContent="F = "+posText(pi);
-  drawCircuit(si.map(p=>termOf(p,"0")),"sop","#csvg1");
-  drawCircuit(pi.map(p=>termOf(p,"1")),"pos","#csvg2");
+  drawCircuit(si.map(p=>termOf(p,"0")),"sop","#csvg1",uniS);
+  drawCircuit(pi.map(p=>termOf(p,"1")),"pos","#csvg2",uniP);
   const mt=i=>{let s="";for(let k=0;k<n;k++)s+=lit(k,!((i>>(n-1-k))&1));return s};
   const mx=i=>"("+Array.from({length:n},(_,k)=>lit(k,!!((i>>(n-1-k))&1))).join(" + ")+")";
   $("#csop").textContent="F = Σm("+ones.join(",")+")"+dc+"\n"+(ones.length?ones.map(mt).join(" + "):"0");
@@ -350,6 +364,7 @@ function applyExpr(){
   }catch(e){err.textContent=e.message}
 }
 $("#useex").addEventListener("click",applyExpr);
+document.addEventListener("click",e=>{const b=e.target.closest(".tg");if(!b)return;if(b.dataset.k==="s")uniS=!uniS;else uniP=!uniP;b.setAttribute("aria-pressed",b.dataset.k==="s"?uniS:uniP);compute()});
 $("#ex").addEventListener("keydown",e=>{if(e.key==="Enter")applyExpr()});
 
 $("#q").value="m(3,5,6,7)"; apply();
